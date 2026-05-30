@@ -5,16 +5,18 @@ import SectorFilter from './SectorFilter';
 import { apiCommodities, apiMeses, apiProductos } from "../../api/apiCommodities";
 import { apiSectors } from '../../api/apiSectors'
 import type { Producto, Sector, SectorInterface } from "../../interfaces/Commodities";
+import { apiUser } from "../../api/apiUsers";
 
 
 const GraphInfo = () => {
 
 /******************************** Constants ********************************/
   const monthNames = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
-  const userMembresia = localStorage.getItem('membresia')?.toLowerCase();
+  //const userMembresia = localStorage.getItem('membresia')?.toLowerCase();
 
 
   const [sectores, setSectores] = useState<Sector[]>([]);
+  const [userMembresia, setUserMembresia] = useState<string>('');
 
   const [searchInput, setSearch] = useState<string>('');
 
@@ -37,6 +39,12 @@ const GraphInfo = () => {
 /******************************** useEffect ********************************/
   useEffect( () => {
     const fetchData = async () => {
+
+      const userMembresia_ = await apiUser(localStorage.getItem('user') || '');
+      if (userMembresia_) {
+        setUserMembresia(userMembresia_.membresia.toLowerCase());
+      }
+
       const meses_ = await apiMeses();
       if (meses_) {
         setMeses(meses_.map( (mes) => `${monthNames[ parseInt(mes.slice(5,7))-1 ]} ${mes.slice(0,4)}`));

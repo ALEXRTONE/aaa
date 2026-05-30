@@ -2,14 +2,14 @@ import { Card } from "flowbite-react";
 import { Link } from "react-router-dom";
 
 interface IPrice {
-    plan: string,
-    precio: number,
-    meses: number,
-    filtros: string,
-    acceso: string,
-    soporte?: boolean,
-    linkPro: string,
-    linkGratis: string,
+  plan: string,
+  precio: number,
+  meses: number,
+  filtros: string,
+  acceso: string,
+  soporte?: boolean,
+  linkPro: string,
+  linkGratis: string,
 }
 
 export function PriceCard(props: IPrice) {
@@ -88,15 +88,17 @@ export function PriceCard(props: IPrice) {
       <Link to={props.linkPro}>
         <button
             type="button"
+            onClick={() => sessionStorage.setItem('goPro', 'true')}
             className="inline-flex w-full justify-center rounded-lg bg-blue-600 px-5 py-2.5 text-center text-sm font-medium text-white hover:bg-blue-700 focus:outline-none focus:ring-4 focus:ring-blue-200 dark:focus:ring-blue-900"
         >
-            Escoger plan
+            Subscribirse
         </button>
       </Link>
 
       <Link to={props.linkGratis}>
         <button
             type="button"
+            onClick={() => sessionStorage.removeItem('goPro')}
             className="inline-flex w-full justify-center rounded-lg bg-transparent px-5 py-2.5 text-center text-sm font-medium text-blue-700 hover:cursor-pointer focus:outline-none focus:ring-4 focus:ring-blue-200 dark:focus:ring-blue-900"
         >
             Probar Gratis

@@ -71,6 +71,7 @@ export function LoginForm() {
 
         const user = await apiUser(loginData.username);
         user ? localStorage.setItem('membresia', user.membresia) : localStorage.setItem('membresia', '');
+        user ? localStorage.setItem('userId', `${user.id}`) : localStorage.setItem('userId', '');
 
         setSpinnerLoading(false);
         return <Navigate to="/home" replace />;

@@ -55,7 +55,12 @@ router.post('/', async (req: Request, res: Response) => {
   const { username, email, password } = req.body;
   try {
     const newUser = await User.create({ username, email, password });
-    res.status(201).json(newUser);
+    res.status(201).json({
+      id: newUser.id,
+      username: newUser.username,
+      email: newUser.email,
+      membresia: newUser.membresia
+    });
   } catch (error: any) {
     res.status(400).json({ message: error.message });
   }

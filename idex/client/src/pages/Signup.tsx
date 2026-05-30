@@ -55,14 +55,19 @@ const Signup = () => {
   const handleSignup = async (e: FormEvent) => {
     e.preventDefault();
     try {
-      console.log(signupData);
       
       const user = await apiSignup(signupData);
       
       if (!user) {
         setUserValidation(false);
+        
       } else {
-        return navigate('/login');
+        if (sessionStorage.getItem('goPro') === 'true') {
+          sessionStorage.removeItem('goPro'); // Clean up the session storage
+          window.open("https://buy.stripe.com/test_bJe4gBbiT8mc81d1AocAo02", "_blank", "noopener,noreferrer");
+        } else {
+          return navigate('/login');
+        }
       }
 
     } catch (error: any) {
@@ -88,11 +93,8 @@ const Signup = () => {
         <div>
           <TextInput onChange={handleChange} name="password" style={style.input} id="password" type="password" placeholder="Contraseña" required />
         </div>
-        <div className="flex flex-wrap justify-around">
-          <Link to={'/login'}>
-            <Button size="xl" className="bg-gradient-to-r from-cyan-500 to-blue-500 text-white hover:bg-gradient-to-bl focus:ring-cyan-300 dark:focus:ring-cyan-800" type='button'> ← Regresar</Button>
-          </Link>
-          <Button size="xl" className="bg-gradient-to-r from-cyan-500 to-blue-500 text-white hover:bg-gradient-to-bl focus:ring-cyan-300 dark:focus:ring-cyan-800" type="submit">Continuar</Button>
+        <div className="flex justify-center w-full mt-4">
+          <Button size="xl" className="bg-gradient-to-r from-cyan-500 to-blue-500 text-white hover:bg-gradient-to-bl focus:ring-cyan-300 dark:focus:ring-cyan-800" type="submit">Registrar</Button>
         </div>
       </form>
     </div>

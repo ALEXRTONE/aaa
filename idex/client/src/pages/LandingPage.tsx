@@ -9,9 +9,9 @@ const LandingPage = () => {
         filtros: 'avanzados',
         acceso: 'completo',
         soporte: true,
-        linkPro: 'https://buy.stripe.com/test_bJe4gBbiT8mc81d1AocAo02',
+        linkPro: '/signup',
         linkGratis: '/signup',
-}
+    }
 
     return (
         <div>

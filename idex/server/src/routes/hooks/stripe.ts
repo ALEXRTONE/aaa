@@ -13,6 +13,10 @@ const stripe = new Stripe(process.env.STRIPE_SECRET_KEY || '');
 router.post("/create-stripe-customer", async (req: Request, res: Response) => {
   const { email, userId } = req.body;
 
+  if (!email || !userId || isNaN(parseInt(userId as string, 10))) {
+    return res.status(400).json({ success: false, message: 'Missing or invalid email or userId'});
+  }
+
   try {
     const customer = await stripe.customers.create({
       email,
@@ -30,14 +34,15 @@ router.post("/create-stripe-customer", async (req: Request, res: Response) => {
     );
 
     if (user) {
-      res.status(200).json({ success: true });
+     return res.status(200).json({ success: true });
     } else {
-      res.status(404).json({ success: false, message: 'User not found' })
+     return res.status(404).json({ success: false, message: 'User not found' })
     };
     
   } catch (err) {
     console.error(err);
-    res.status(500).json({ error: "Error creating stripe customer" });
+    console.log(email, userId)
+    return res.status(500).json({ error: "Error creating stripe customer" });
   }
 });
 
@@ -67,19 +72,19 @@ router.post("/create-checkout-session", async (req, res) => {
         payment_method_types: ["card"],
         line_items: [
           {
-            price: 'price_1Rb6U8R1BUTQCWWp6E5u1Hso', // tu price ID
+            price: process.env.STRIPE_PRICE_ID || 'price_1T6CeHJQADrJbCcDm3V3oy35',
             quantity: 1,
           },
         ],
-        success_url: `https://idex-backend-8rw0.onrender.com/login`,
-        cancel_url: `https://idex-backend-8rw0.onrender.com/signup`,
+        success_url: `${req.headers.origin}/login`,
+        cancel_url: `${req.headers.origin}`,
       });
 
       res.status(200).json({ url: session.url });
     };
   } catch (err) {
     console.error(err);
-    res.status(500).json({ error: "Error creating checkout" });
+    res.status(500).json({ error: "Error creating checkout", msg: err });
   }
 });
 
@@ -87,6 +92,7 @@ router.post("/create-checkout-session", async (req, res) => {
 // 🔹 3. WEBHOOK (EL MÁS IMPORTANTE)
 router.post("/webhook", async (req, res) => {
   const sigHeader = req.headers["stripe-signature"];
+  console.log('la firma de stripe es: ', sigHeader)
   const sig = Array.isArray(sigHeader) ? sigHeader[0] : sigHeader;
 
   if (!sig) {
@@ -97,26 +103,28 @@ router.post("/webhook", async (req, res) => {
     const event = stripe.webhooks.constructEvent(
       req.body,
       sig,
-      process.env.STRIPE_WEBHOOK_SECRET || ''
+      process.env.STRIPE_LOCAL_WEBHOOK || ''
     );
 
     // ✅ Cuando el pago se completa
     if (event.type === "checkout.session.completed") {
-      const session = event.data.object;
+      const session = event.data.object as Stripe.Checkout.Session;
 
       const customerId = session.customer as string;
-      const subscriptionId = session.subscription as string ;
+      const subscriptionId = session.subscription as string;
 
-      if (!customerId || !subscriptionId && typeof subscriptionId === "string") {
+      console.log(`PAGO COMPLETADO: Customer ${customerId}, Subscription ${subscriptionId}`);
+
+      if (!customerId || !subscriptionId) {
         console.warn("checkout.session.completed received without customer/subscription", {
           eventId: event.id,
           customerId,
           subscriptionId,
         });
-        return res.status(200).json({ received: true, skipped: true, reason: "Missing customer/subscription" });
+        return res.status(400).json({ received: true, skipped: true, reason: "Missing customer or subscription ID" });
       }
 
-      await User.update(
+      const [updatedRows] = await User.update(
         { 
           stripeSubscriptionId: subscriptionId, 
           membresia: 'pro'
@@ -127,6 +135,13 @@ router.post("/webhook", async (req, res) => {
           }
         }
       );
+
+      if (updatedRows === 0) {
+        console.error(`ERROR: No user found with stripeCustomerId: ${customerId}`);
+        return res.status(404).json({ error: "User not found for this customer ID" });
+      }
+
+      console.log(`Usuario actualizado a PRO para customer ${customerId}`);
     }
 
     // ❌ Cuando se cancela suscripción
@@ -140,9 +155,11 @@ router.post("/webhook", async (req, res) => {
         return res.status(200).json({ received: true, skipped: true, reason: "Missing subscription id" });
       }
 
-      await User.update(
+      
+      const [updatedRows] = await User.update(
         { 
-          membresia: 'gratis'
+          membresia: 'gratis',
+          stripeSubscriptionId: ''
         },
         {
           where: {
@@ -150,6 +167,13 @@ router.post("/webhook", async (req, res) => {
           }
         }
       );
+      
+      if (updatedRows === 0) {
+        console.warn(`WARN: No user found with stripeSubscriptionId: ${subscription.id}`);
+      } else {
+        console.log(`SUSCRIPCIÓN CANCELADA: ${subscription.id}`);
+        console.log(`Usuario actualizado a GRATIS para suscripción ${subscription.id}`);
+      }
     }
 
     return res.json({ received: true });
@@ -159,21 +183,35 @@ router.post("/webhook", async (req, res) => {
   }
 });
 
+// 🔹 4. Cancelar Suscripción
+router.post("/cancel-subscription", async (req: Request, res: Response) => {
+  const { userId } = req.body;
 
-// // 🔹 4. Middleware para proteger rutas
-// router.get("/protected-route/:userId", async (req, res) => {
-//   const { userId } = req.params;
+  if (!userId) {
+    return res.status(400).json({ success: false, message: 'Missing userId' });
+  }
 
-//   const result = await pool.query(
-//     "SELECT membership_status FROM users WHERE id=$1",
-//     [userId]
-//   );
+  try {
+    const user = await User.findOne({ 
+      attributes: ['stripeSubscriptionId'],
+      where: { id: userId }
+    });
 
-//   if (result.rows[0].membership_status !== "active") {
-//     return res.status(403).json({ error: "Subscription required" });
-//   }
+    if (!user || !user.stripeSubscriptionId) {
+      return res.status(404).json({ message: 'User or subscription not found' });
+    }
 
-//   return res.json({ message: "Access granted" });
-// });
+    const subscriptionId = user.stripeSubscriptionId;
+
+    // Al cancelar la suscripción, Stripe procesará la cancelación
+    // y emitirá automáticamente el evento 'customer.subscription.deleted' al webhook.
+    const deletedSubscription = await stripe.subscriptions.cancel(subscriptionId);
+
+    return res.status(200).json({ success: true, subscription: deletedSubscription });
+  } catch (err: any) {
+    console.error(err);
+    return res.status(500).json({ error: "Error canceling subscription", msg: err.message });
+  }
+});
 
 export default router

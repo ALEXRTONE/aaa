@@ -69,6 +69,7 @@ export function UserFactory(sequelize: Sequelize): typeof User {
       stripeCustomerId: {
         type: DataTypes.STRING,
         allowNull: true,
+        unique: true
       },
       stripeSubscriptionId: {
         type: DataTypes.STRING,
